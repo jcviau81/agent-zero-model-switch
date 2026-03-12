@@ -1,0 +1,9 @@
+--- a/python/helpers/extension.py
++++ b/python/helpers/extension.py
+@@ -55,7 +55,7 @@ def _get_extensions(folder: str):
+     global _cache
+     folder = files.get_abs_path(folder)
+-    if folder in _cache:
++    if False and folder in _cache:  # cache disabled for hot-reload
+         classes = _cache[folder]
+     else:
