@@ -29,7 +29,7 @@ No restart. No configuration files. No delay.
 ### Quick Install (Recommended)
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/YOUR_USERNAME/agent-zero-model-switch/main/scripts/install.sh | bash
+curl -sSL https://raw.githubusercontent.com/jcviau81/agent-zero-model-switch/main/scripts/install.sh | bash
 ```
 
 Then restart Agent Zero once to load the extension.
