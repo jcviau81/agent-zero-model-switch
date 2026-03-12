@@ -10,11 +10,20 @@ This Agent Zero extension adds **instant `/model` command support** — switch b
 
 ```
 /model sonnet   # ⚖️ Switch to Claude Sonnet 4.6 instantly
-/model haiku    # ⚡ Switch to Claude Haiku 4.5 instantly  
+/model haiku    # ⚡ Switch to Claude Haiku 4.5 instantly
 /model opus     # 🏆 Switch to Claude Opus 4.6 instantly
 ```
 
 No restart. No configuration files. No delay.
+
+## Prerequisites
+
+> ⚠️ **Important:** Agent Zero runs inside a **Docker container**. All installation steps must be performed **inside the container**, not on your host machine.
+
+You need:
+- A running [Agent Zero](https://github.com/frdel/agent-zero) Docker container
+- Access to the container terminal (via Agent Zero's built-in terminal or `docker exec`)
+- Claude API access configured in Agent Zero settings
 
 ## Supported Models
 
@@ -26,48 +35,83 @@ No restart. No configuration files. No delay.
 
 ## Installation
 
-### Quick Install (Recommended)
+All commands must be run **inside the Agent Zero Docker container**.
+
+### Step 1: Access the Container Terminal
+
+**Option A: Via Agent Zero's built-in terminal**
+Open a terminal session directly in the Agent Zero web UI.
+
+**Option B: Via Docker exec (from your host machine)**
+```bash
+docker exec -it <your-agent-zero-container-name> bash
+```
+
+To find your container name:
+```bash
+docker ps | grep agent-zero
+```
+
+### Step 2: Run the Installer (inside the container)
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/jcviau81/agent-zero-model-switch/main/scripts/install.sh | bash
 ```
 
-Then restart Agent Zero once to load the extension.
+The installer will:
+1. Copy the extension to `/a0/python/extensions/message_loop_start/`
+2. Patch `/a0/python/helpers/extension.py` to enable hot-reloading
+3. Print confirmation and usage instructions
 
-### Manual Install
+### Step 3: Restart Agent Zero
 
-1. **Copy the extension file:**
+Restart the container once to load the extension:
 ```bash
-cp extension/_20_live_model_switch.py /path/to/agent-zero/python/extensions/message_loop_start/
+docker restart <your-agent-zero-container-name>
 ```
 
-2. **Apply the cache patch** (enables hot-reloading):
-```bash
-cd /path/to/agent-zero
-patch -p1 < /path/to/patch/disable_extension_cache.patch
+Or restart from Docker Desktop.
+
+### Step 4: Use `/model` Commands
+
+In the Agent Zero chat, type:
+```
+/model haiku     # Switch to Haiku 4.5 (ultra-fast)
+/model sonnet    # Switch to Sonnet 4.6 (balanced)
+/model opus      # Switch to Opus 4.6 (maximum capability)
 ```
 
-Or manually edit `/path/to/agent-zero/python/helpers/extension.py`:
+The switch happens **instantly** — no further restarts needed! ✅
+
+---
+
+## Manual Installation
+
+If you prefer to install manually (inside the container):
+
+### 1. Copy the extension file
+```bash
+cp extension/_20_live_model_switch.py /a0/python/extensions/message_loop_start/
+```
+
+### 2. Patch the extension cache (enables hot-reload)
+Edit `/a0/python/helpers/extension.py` and change line ~58 from:
 ```python
-# Change line 58 from:
 if folder in _cache:
-# To:
+```
+To:
+```python
 if False and folder in _cache:  # disabled for hot-reload
 ```
 
-3. **Restart Agent Zero** once to load the extension.
-
-## Usage
-
-Just type in the Agent Zero chat:
-
-```
-/model haiku     Switch to Haiku 4.5 (ultra-fast)
-/model sonnet    Switch to Sonnet 4.6 (balanced)
-/model opus      Switch to Opus 4.6 (maximum capability)
+Or apply the patch:
+```bash
+patch -p1 -d /a0 < patch/disable_extension_cache.patch
 ```
 
-The switch happens **instantly** — your very next response comes from the new model.
+### 3. Restart Agent Zero once
+
+---
 
 ## How It Works
 
@@ -76,54 +120,36 @@ This extension hooks into Agent Zero's `message_loop_start` lifecycle event, whi
 ```
 User types: /model sonnet
       ↓
-message_loop_start hook fires
+message_loop_start hook fires  ← Our extension runs HERE
       ↓
 Extension reads loop_data.user_message
       ↓
 Detects /model command via regex
       ↓
-Calls settings.set_settings_delta()
+Calls settings.set_settings_delta()  ← Updates ALL running contexts in memory
       ↓
-_apply_settings() updates ALL AgentContext configs in memory
-      ↓
-Agent responds using the NEW model ✅
+Agent responds using the NEW model instantly! ✅
 ```
 
 ### Why It Works Without Restart
 
 Agent Zero's `get_chat_model()` method reads `self.config.chat_model.name` **fresh on every API call** — models are not cached. So changing the config in memory instantly affects the next response.
 
-The `settings.set_settings_delta()` function calls `_apply_settings()` which iterates through **all running `AgentContext` instances** and updates their config. This means the switch propagates to all active contexts simultaneously.
+The `settings.set_settings_delta()` function calls `_apply_settings()` which iterates through **all running `AgentContext` instances** and updates their config.
 
-## Technical Details
-
-### Key Discoveries During Development
-
-1. **Message content is a dict** — `loop_data.user_message.content` is `{'user_message': '/model sonnet'}`, not a plain string
-2. **History is empty at message_loop_start** — must use `loop_data.user_message`, not `self.agent.history`
-3. **Extension caching** — Agent Zero caches extension classes; disabling this enables hot-reload
-4. **`get_chat_model()` is stateless** — called fresh each time, making live switching possible
-5. **`_apply_settings()`** — Agent Zero's built-in mechanism to update all running contexts
-
-### Files
+## Files
 
 ```
 agent-zero-model-switch/
 ├── extension/
-│   └── _20_live_model_switch.py    # The extension (copy to extensions folder)
+│   └── _20_live_model_switch.py    # Copy to: /a0/python/extensions/message_loop_start/
 ├── patch/
-│   └── disable_extension_cache.patch  # Patch to enable hot-reload
+│   └── disable_extension_cache.patch  # Apply to: /a0 (inside container)
 ├── scripts/
-│   └── install.sh                  # Auto-installer
+│   └── install.sh                  # Run inside the container
 ├── LICENSE
 └── README.md
 ```
-
-## Requirements
-
-- Agent Zero (any recent version)
-- Claude API access (Anthropic API key or compatible proxy)
-- Python 3.10+
 
 ## Contributing
 
@@ -131,7 +157,7 @@ PRs welcome! Some ideas:
 - Add `/model status` and `/model list` commands
 - Support for other LLM providers (GPT-4, Gemini, etc.)
 - Model aliases (e.g., `/model fast` → haiku)
-- UI indicator showing current model
+- Support for newer Claude model versions
 
 ## License
 
@@ -139,4 +165,4 @@ MIT — see [LICENSE](LICENSE)
 
 ---
 
-*Built while working with [Agent Zero](https://github.com/frdel/agent-zero) — a powerful autonomous AI agent framework.*
+*Built for [Agent Zero](https://github.com/frdel/agent-zero) — a powerful autonomous AI agent framework.*
